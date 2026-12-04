@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Echo Moves</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1d1d1f;--card:#fff;--l:#e8e2d4;--d:#cfc6b0;--a:#2f6fed;--b:#e5483b;--hi:#f5b82e;--mut:#6b6b6b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16161a;--fg:#f0eee8;--card:#222228;--l:#34343c;--d:#2a2a31;--mut:#9a9aa3;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16161a;--fg:#f0eee8;--card:#222228;--l:#34343c;--d:#2a2a31;--mut:#9a9aa3;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:440px;padding:16px}
+h1{font-size:24px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.bar{display:flex;gap:8px;margin-bottom:10px}
+button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:var(--card);color:var(--fg);cursor:pointer}
+button.on{background:var(--fg);color:var(--bg)}
+#st{font-weight:600;margin:6px 0;min-height:24px}
+#bd{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:var(--d);padding:2px;border-radius:12px}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:var(--l);position:relative;border-radius:6px;cursor:pointer}
+.c:nth-child(12n+2),.c:nth-child(12n+4),.c:nth-child(12n+6),.c:nth-child(12n+7),.c:nth-child(12n+9),.c:nth-child(12n+11){background:var(--d)}
+.p{width:68%;height:68%;border-radius:50%;box-shadow:0 2px 4px #0004}
+.p.A{background:var(--a)}.p.B{background:var(--b)}
+.sel{outline:3px solid var(--hi);outline-offset:-3px}
+.leg::after{content:"";width:26%;height:26%;border-radius:50%;background:var(--hi);position:absolute;opacity:.9}
+.leg.occ::after{width:84%;height:84%;background:none;border:3px solid var(--hi)}
+.ech{outline:3px dashed var(--hi);outline-offset:-3px}
+.last{box-shadow:inset 0 0 0 3px var(--hi)}
+.sc{display:flex;justify-content:space-between;margin:10px 0;font-size:15px}
+.rules{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin-top:12px}
+.rules b{display:block;margin-bottom:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Echo Moves</h1>
+<p class="sub">Every move you make is echoed back at your opponent.</p>
+<div class="bar"><button id="m1" class="on">vs CPU</button><button id="m2">2 players</button><button id="rs">Restart</button></div>
+<div id="st"></div>
+<div id="bd"></div>
+<div class="sc"><span id="sa"></span><span id="sb"></span></div>
+<div class="rules"><b>Rules</b>
+Move one piece 1 step (up, down, left, right). Step onto an enemy to capture it.<br>
+<b style="display:inline">Echo:</b> the enemy piece on the mirror square of where you started is pushed the opposite way. An echo can capture your own piece, or even carry the enemy to your home edge.<br>
+Win by capturing 3 pieces or reaching the far edge. Tap a piece to see which enemy will echo (dashed).</div>
+</main>
+<script>
+var N=6,DIRS=[[-1,0],[1,0],[0,-1],[0,1]],GOAL={A:0,B:5},OPP={A:'B',B:'A'},NAME={A:'Blue',B:'Red'};
+var S,sel=null,cpu=true,last=[];
+function init(){var b=Array(36).fill('');for(var c=1;c<5;c++){b[c]='B';b[30+c]='A'}S={b:b,t:'A',cap:{A:0,B:0},win:null};sel=null;last=[];render()}
+function moves(s,p){var l=[];for(var i=0;i<36;i++){if(s.b[i]!==p)continue;var r=i/6|0,c=i%6;DIRS.forEach(function(d){var nr=r+d[0],nc=c+d[1];if(nr<0||nr>5||nc<0||nc>5)return;var t=nr*6+nc;if(s.b[t]!==p)l.push([i,t])})}return l}
+function play(s,mv){
+ var b=s.b.slice(),p=s.t,q=OPP[p],cap={A:s.cap.A,B:s.cap.B},f=mv[0],t=mv[1],log='',win=null,echo=null;
+ var r=f/6|0,c=f%6,nr=t/6|0,nc=t%6,dr=nr-r,dc=nc-c;
+ if(b[t]===q){cap[p]++;log=NAME[p]+' captured a piece. '}
+ b[t]=p;b[f]='';
+ if(cap[p]>=3||nr===GOAL[p])win=p;
+ else{
+  var mr=5-r,mc=5-c,m=mr*6+mc;
+  if(b[m]===q){
+   var er=mr-dr,ec=mc-dc;
+   if(er>=0&&er<6&&ec>=0&&ec<6){
+    var e=er*6+ec;
+    if(b[e]!==q){
+     if(b[e]===p){cap[q]++;log+='Echo captured a '+NAME[p]+' piece! '}
+     b[e]=q;b[m]='';echo=[m,e];
+     if(cap[q]>=3||er===GOAL[q])win=q;
+    }else log+='Echo blocked. ';
+   }else log+='Echo fell off the board. ';
+  }else log+='No piece to echo. ';
+ }
+ return{b:b,t:q,cap:cap,win:win,log:log,echo:echo,mv:[f,t]}
+}
+function ev(s,side){
+ if(s.win)return s.win===side?1e4:-1e4;
+ var v=60*(s.cap[side]-s.cap[OPP[side]]);
+ for(var i=0;i<36;i++){var x=s.b[i];if(!x)continue;var r=i/6|0,a=x==='A'?5-r:r;v+=(x===side?1:-1)*(10+a*a)}
+ return v
+}
+function ai(){
+ var p=S.t,best=-1e9,bm=[];
+ moves(S,p).forEach(function(m){
+  var s1=play(S,m),sc;
+  if(s1.win)sc=ev(s1,p);
+  else{var rep=moves(s1,s1.t);sc=rep.length?Math.min.apply(null,rep.map(function(x){return ev(play(s1,x),p)})):ev(s1,p)}
+  sc+=Math.random()*3;
+  if(sc>best){best=sc;bm=m}
+ });
+ act(bm)
+}
+function act(m){
+ var n=play(S,m);n.log=NAME[S.t]+' moved. '+n.log;S=n;sel=null;last=[n.mv[1]].concat(n.echo?[n.echo[1]]:[]);render();
+ if(!S.win&&cpu&&S.t==='B')setTimeout(ai,600)
+}
+function tap(i){
+ if(S.win||(cpu&&S.t==='B'))return;
+ if(S.b[i]===S.t){sel=sel===i?null:i;render();return}
+ if(sel!==null&&moves(S,S.t).some(function(m){return m[0]===sel&&m[1]===i}))act([sel,i])
+}
+function render(){
+ var bd=document.getElementById('bd');bd.innerHTML='';
+ var leg=sel!==null?moves(S,S.t).filter(function(m){return m[0]===sel}).map(function(m){return m[1]}):[];
+ var ech=sel!==null?(function(){var m=(5-(sel/6|0))*6+(5-sel%6);return S.b[m]===OPP[S.t]?m:-1})():-1;
+ for(var i=0;i<36;i++){
+  var d=document.createElement('div');d.className='c';
+  if(i===sel)d.classList.add('sel');
+  if(leg.indexOf(i)>-1){d.classList.add('leg');if(S.b[i])d.classList.add('occ')}
+  if(i===ech)d.classList.add('ech');
+  if(last.indexOf(i)>-1)d.classList.add('last');
+  if(S.b[i]){var p=document.createElement('div');p.className='p '+S.b[i];d.appendChild(p)}
+  d.onclick=(function(k){return function(){tap(k)}})(i);
+  bd.appendChild(d)
+ }
+ var st=document.getElementById('st');
+ st.textContent=S.win?'🏆 '+NAME[S.win]+' wins! '+S.log:(NAME[S.t]+'’s turn. '+(last.length?S.log:''));
+ document.getElementById('sa').textContent='Blue captures: '+S.cap.A+'/3';
+ document.getElementById('sb').textContent='Red captures: '+S.cap.B+'/3';
+}
+function mode(c){cpu=c;document.getElementById('m1').className=c?'on':'';document.getElementById('m2').className=c?'':'on';init()}
+document.getElementById('m1').onclick=function(){mode(true)};
+document.getElementById('m2').onclick=function(){mode(false)};
+document.getElementById('rs').onclick=init;
+init();
+</script>
+</body>
+</html>
